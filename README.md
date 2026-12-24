@@ -54,6 +54,16 @@ The client signs in through Firebase and sends the ID token to `POST /api/auth/g
 
 A new email becomes a player, or an owner if the request sends `"role": "owner"`; `admin` is rejected. Existing accounts keep their role. An email that is already registered is linked only if it ends in `@gmail.com`; otherwise the user must log in with their password, because Firebase tokens do not say whether Google manages that mailbox.
 
+## Payment (SSLCommerz sandbox)
+
+Set `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD` from a [sandbox store](https://developer.sslcommerz.com/docs). `SERVER_URL` (default `http://localhost:5000`) is where the gateway posts results; `CLIENT_URL` (default `http://localhost:3000`) is where the payer returns.
+
+1. `POST /api/bookings/:id/pay` returns the gateway page URL.
+2. The gateway posts to `/api/payments/success`, `/fail` or `/cancel`.
+3. A booking becomes `paid` only after the server confirms the transaction with the Order Validation API (status, transaction id, amount, currency). Posted values are never trusted.
+
+The IPN (`/api/payments/ipn`) only arrives if `SERVER_URL` is reachable from the internet.
+
 ## Turf images
 
 `POST` and `PATCH` on turfs take `multipart/form-data`: the text fields, plus an optional `image` file (JPG, PNG or WebP, up to 2 MB). `removeImage=true` on `PATCH` removes the current image.
@@ -100,6 +110,8 @@ The token holds only the user id. Role and blocked status are read from the data
 | GET `/api/turfs?search=&city=&sport=&minPrice=&maxPrice=&sort=&page=&limit=` | public |
 | GET `/api/turfs/:id/slots?date=YYYY-MM-DD` | public |
 | POST `/api/bookings` `{ turfId, date, startHour, endHour }` | player |
+| POST `/api/bookings/:id/pay` `{ phone? }` | player, own pending booking |
+| POST `/api/payments/success`, `/fail`, `/cancel`, `/ipn` | SSLCommerz |
 | PATCH `/api/bookings/:id/status` `{ status: "cancelled" }` | player, own pending booking |
 | POST `/api/turfs` (multipart) | owner |
 | PATCH `/api/turfs/:id` (multipart) | owner, own turfs |

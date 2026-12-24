@@ -29,7 +29,7 @@ const selectBookings = `
          bookings.start_hour AS "startHour", bookings.end_hour AS "endHour",
          bookings.amount, bookings.status,
          (SELECT payments.status FROM payments WHERE payments.booking_id = bookings.id
-           ORDER BY payments.id DESC LIMIT 1) AS "paymentStatus",
+           ORDER BY payments.status = 'paid' DESC, payments.id DESC LIMIT 1) AS "paymentStatus",
          bookings.created_at AS "createdAt"
   FROM bookings
   JOIN turfs ON turfs.id = bookings.turf_id
