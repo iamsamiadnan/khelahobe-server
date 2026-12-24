@@ -6,27 +6,15 @@ import { HttpError } from "../errors";
 import { verifyGoogleToken } from "../firebase";
 import { clearAuthCookie, setAuthCookie } from "../middleware/auth";
 import { selectUsers, type User } from "../users";
-import { validate } from "../validate";
-
-const email = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email"));
+import { userFields, validate } from "../validate";
 
 // Admins cannot sign themselves up
 const signUpRole = z.enum(["player", "owner"], "Choose player or owner");
 
-const registerSchema = z.strictObject({
-  name: z.string().trim().min(1, "Enter your name").max(100, "Name is too long"),
-  email,
-  // bcrypt ignores everything after 72 bytes
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters")
-    .max(72, "Password is too long"),
-  phone: z.string().trim().min(6, "Enter a valid phone number").max(20, "Phone number is too long"),
-  role: signUpRole,
-});
+const registerSchema = z.strictObject({ ...userFields, role: signUpRole });
 
 const loginSchema = z.strictObject({
-  email,
+  email: userFields.email,
   password: z.string().min(1, "Enter your password").max(72, "Password is too long"),
 });
 

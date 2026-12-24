@@ -81,7 +81,9 @@ The token holds only the user id. Role and blocked status are read from the data
 | POST `/api/auth/register` (role `player` or `owner`), `/login`, `/google` `{ credential, role? }`, `/logout` | public |
 | GET `/api/auth/me` | logged in |
 | GET `/api/users?search=&role=&page=&limit=` | admin |
-| PATCH `/api/users/:id` `{ role?, isBlocked? }` | admin, not on own account |
+| POST `/api/users` `{ name, email, phone, role, password }` | admin |
+| PATCH `/api/users/:id` `{ name?, email?, phone?, role?, isBlocked? }` | admin, not on own account |
+| DELETE `/api/users/:id` (409 if the user has turfs or bookings) | admin, not on own account |
 | GET `/api/stats` | logged in, figures depend on role |
 | GET `/api/bookings?status=&page=&limit=` | player: own; owner: on own turfs; admin: all |
 | GET `/api/turfs/mine` | owner |
