@@ -8,8 +8,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-turf}
       POSTGRES_DB: ${POSTGRES_DB:-khelahobe}
     ports:
-      # 5433 on the host, because a locally installed PostgreSQL usually holds 5432
-      - "${DB_PORT:-5433}:5432"
+      # 5434 on the host, because a locally installed PostgreSQL usually holds 5432
+      - "${DB_PORT:-5434}:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
       # Run once, in name order, when the volume is empty

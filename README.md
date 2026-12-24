@@ -9,7 +9,7 @@ cp .env.example .env   # then set JWT_SECRET
 docker compose up -d --build
 ```
 
-The API is at `http://localhost:5000/api`, the database at `localhost:5433`.
+The API is at `http://localhost:5000/api`, the database at `localhost:5434`.
 The schema and seed run only when the database volume is empty. `docker compose down -v` resets it (this deletes the data).
 
 ## Run without Docker
@@ -30,7 +30,7 @@ For a local PostgreSQL, `DATABASE_URL` is usually `postgresql://postgres:<passwo
 
 To run against the Docker database instead, start only `docker compose up -d db` and keep the `DATABASE_URL` from `.env.example`.
 
-If `npm run dev` reports `password authentication failed` against the Docker database, another PostgreSQL is probably already listening on port 5433. Set `DB_PORT` to a free port in `.env`, use the same port in `DATABASE_URL`, and run `docker compose up -d db` again.
+If `npm run dev` reports `password authentication failed` against the Docker database, another PostgreSQL is probably already listening on port 5434. Set `DB_PORT` to a free port in `.env`, use the same port in `DATABASE_URL`, and run `docker compose up -d db` again.
 
 Production build: `npm run build`, then `npm start` with the variables set in the environment.
 
