@@ -5,7 +5,31 @@ import { config } from "../config";
 import { db } from "../db";
 import { HttpError } from "../errors";
 import { createSession, isPaymentValid } from "../sslcommerz";
-import { idSchema, userFields, validate } from "../validate";
+import { idSchema, pageFields, userFields, validate } from "../validate";
+
+const listSchema = z.strictObject(pageFields);
+
+export const listPayments: RequestHandler = async (req, res) => {
+  const { page, limit } = validate(listSchema, req.query);
+
+  const [items, count] = await Promise.all([
+    db.query(
+      `SELECT payments.id, payments.tran_id AS "tranId", turfs.name AS "turfName",
+              player.name AS "playerName", payments.amount, payments.status,
+              payments.created_at AS "createdAt"
+       FROM payments
+       JOIN bookings ON bookings.id = payments.booking_id
+       JOIN turfs ON turfs.id = bookings.turf_id
+       JOIN users AS player ON player.id = bookings.player_id
+       ORDER BY payments.id DESC
+       LIMIT $1 OFFSET $2`,
+      [limit, (page - 1) * limit],
+    ),
+    db.query<{ total: number }>("SELECT count(*)::int AS total FROM payments"),
+  ]);
+
+  res.json({ items: items.rows, total: count.rows[0].total, page, limit });
+};
 
 const paySchema = z.strictObject({ phone: userFields.phone.optional() });
 
