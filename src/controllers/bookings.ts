@@ -19,8 +19,17 @@ const createSchema = z.strictObject({
 });
 
 const statusSchema = z.strictObject({
-  status: z.literal("cancelled", "A booking can only be cancelled"),
+  status: z.enum(["approved", "completed", "cancelled"], "Choose approved, completed or cancelled"),
 });
+
+const slotHasEnded = `bookings.booking_date + make_interval(hours => bookings.end_hour)
+           <= now() AT TIME ZONE 'Asia/Dhaka'`;
+
+// Who may move a booking to which status, and from which
+const transitions: Record<string, Record<string, string[]>> = {
+  player: { cancelled: ["pending"] },
+  owner: { cancelled: ["pending", "paid"], approved: ["paid"], completed: ["approved"] },
+};
 
 const selectBookings = `
   SELECT bookings.id, bookings.turf_id AS "turfId", turfs.name AS "turfName", turfs.city,
@@ -30,7 +39,7 @@ const selectBookings = `
          bookings.amount, bookings.status,
          (SELECT payments.status FROM payments WHERE payments.booking_id = bookings.id
            ORDER BY payments.status = 'paid' DESC, payments.id DESC LIMIT 1) AS "paymentStatus",
-         bookings.created_at AS "createdAt"
+         bookings.created_at AS "createdAt", ${slotHasEnded} AS "hasEnded"
   FROM bookings
   JOIN turfs ON turfs.id = bookings.turf_id
   JOIN users AS player ON player.id = bookings.player_id
@@ -130,18 +139,28 @@ export const createBooking: RequestHandler = async (req, res) => {
 export const updateBookingStatus: RequestHandler = async (req, res) => {
   const { id } = validate(idSchema, req.params);
   const { status } = validate(statusSchema, req.body);
+  const { id: userId, role } = req.user!;
 
+  // A player acts on their own bookings, an owner on bookings of their own turfs
+  const mine = `FROM turfs WHERE turfs.id = bookings.turf_id AND bookings.id = $1
+                AND ${role === "owner" ? "turfs.owner_id" : "bookings.player_id"} = $2`;
+
+  // One statement, so two requests cannot both move the same booking
   const { rowCount } = await db.query(
-    "UPDATE bookings SET status = $3 WHERE id = $1 AND player_id = $2 AND status = 'pending'",
-    [id, req.user!.id, status],
+    `UPDATE bookings SET status = $3 ${mine}
+       AND bookings.status = ANY($4)
+       AND ($3 <> 'completed' OR ${slotHasEnded})`,
+    [id, userId, status, transitions[role][status] ?? []],
   );
   if (!rowCount) {
-    const { rows } = await db.query("SELECT 1 FROM bookings WHERE id = $1 AND player_id = $2", [
-      id,
-      req.user!.id,
-    ]);
+    const { rows } = await db.query(
+      `SELECT 1 FROM bookings, turfs
+       WHERE turfs.id = bookings.turf_id AND bookings.id = $1
+         AND ${role === "owner" ? "turfs.owner_id" : "bookings.player_id"} = $2`,
+      [id, userId],
+    );
     if (!rows.length) throw new HttpError(404, "Booking not found");
-    throw new HttpError(409, "Only a pending booking can be cancelled");
+    throw new HttpError(409, "This booking cannot be changed to that status");
   }
 
   res.json(await findBooking(id));
