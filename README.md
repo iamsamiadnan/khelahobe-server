@@ -2,6 +2,58 @@
 
 Express + TypeScript + PostgreSQL backend for the KhelaHobe turf booking app.
 
+## The problem
+
+Booking a sports turf usually means phoning around to ask who is free. Players cannot see open hours or prices in one place, and owners track bookings by hand, which leads to double bookings. KhelaHobe lists turfs, shows the free hours, takes payment online and lets the owner approve each booking.
+
+## Roles
+
+| Role | Can do |
+|---|---|
+| Player | browse turfs, book hours, pay, cancel unpaid bookings, manage their profile |
+| Turf owner | add, edit and delete their turfs; approve, complete or cancel bookings on them |
+| Admin | manage users (add, edit, change role, block, delete); see all bookings and payments |
+
+## Features
+
+- Email and password login, plus Google login
+- JWT in an httpOnly cookie, with role checks on every private API
+- A dashboard per role with its own menu and figures from the database
+- Turf listing with server-side search, filters, sort and pagination
+- Hourly booking with a time range slider and live price
+- No double booking, enforced by the database
+- SSLCommerz sandbox payment, verified on the server before a booking is marked paid
+- Booking status flow: pending, paid, approved, completed or cancelled
+- Turf image upload
+
+## Tech stack
+
+| Part | Used |
+|---|---|
+| Frontend | Next.js (App Router), React, TypeScript, Tailwind CSS, Zod |
+| Backend | Node.js, Express, TypeScript, Zod |
+| Database | PostgreSQL with plain SQL (`pg`) |
+| Auth | JWT, bcrypt, Firebase Authentication (Google) |
+| Payment | SSLCommerz sandbox |
+| Tooling | Docker Compose |
+
+## Links
+
+| | |
+|---|---|
+| Live site | not deployed yet |
+| Live API | not deployed yet |
+| Frontend code | https://github.com/iamsamiadnan/khelahobe-client |
+| Backend code | https://github.com/iamsamiadnan/khelahobe-server |
+
+## Admin login
+
+| Email | Password |
+|---|---|
+| `admin@turf.test` | `password123` |
+
+Demo owner and player: `owner@turf.test`, `player@turf.test`, with the same password.
+
 ## Run with Docker
 
 ```bash
@@ -72,14 +124,6 @@ The type is read from the file's content and the file gets a random name. It is 
 
 Files live on the server's disk, so a host that clears its disk on restart needs a persistent disk or an image service.
 
-## Seed accounts
-
-Password for all: `password123`
-
-- `admin@turf.test`
-- `owner@turf.test`
-- `player@turf.test`
-
 ## Where the login token is stored, and why
 
 A JWT, valid for 7 days, in a cookie named `token`:
@@ -112,7 +156,10 @@ The token holds only the user id. Role and blocked status are read from the data
 | POST `/api/bookings` `{ turfId, date, startHour, endHour }` | player |
 | POST `/api/bookings/:id/pay` `{ phone? }` | player, own pending booking |
 | POST `/api/payments/success`, `/fail`, `/cancel`, `/ipn` | SSLCommerz |
-| PATCH `/api/bookings/:id/status` `{ status: "cancelled" }` | player, own pending booking |
+| PATCH `/api/bookings/:id/status` `{ status }` | player: cancel own pending; owner: cancel pending or paid, approve paid, complete approved after its slot |
+| GET `/api/payments?page=&limit=` | admin |
+| PATCH `/api/users/me` `{ name, phone }` | logged in |
+| DELETE `/api/users/me` | logged in, not admin |
 | POST `/api/turfs` (multipart) | owner |
 | PATCH `/api/turfs/:id` (multipart) | owner, own turfs |
 | DELETE `/api/turfs/:id` (409 if it has bookings) | owner, own turfs |
