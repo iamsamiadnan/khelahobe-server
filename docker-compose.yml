@@ -1,4 +1,4 @@
-name: turf-booking
+name: khelahobe
 
 services:
   db:
@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-turf}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-turf}
-      POSTGRES_DB: ${POSTGRES_DB:-turf_booking}
+      POSTGRES_DB: ${POSTGRES_DB:-khelahobe}
     ports:
       # 5433 on the host, because a locally installed PostgreSQL usually holds 5432
       - "${DB_PORT:-5433}:5432"
