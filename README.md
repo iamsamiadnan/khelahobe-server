@@ -51,13 +51,13 @@ Booking a sports turf usually means phoning around to ask who is free. Players c
 | Frontend code | https://github.com/iamsamiadnan/khelahobe-client |
 | Backend code | https://github.com/iamsamiadnan/khelahobe-server |
 
-## Admin login
+## Login credentials
 
-| Email | Password |
-|---|---|
-| `admin@turf.test` | `password123` |
-
-Demo owner and player: `owner@turf.test`, `player@turf.test`, with the same password.
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@turf.test` | `password123` |
+| Turf owner | `owner@turf.test` | `password123` |
+| Player | `player@turf.test` | `password123` |
 
 ## Test payment cards (SSLCommerz sandbox)
 
