@@ -25,6 +25,11 @@ Booking a sports turf usually means phoning around to ask who is free. Players c
 - SSLCommerz sandbox payment, verified on the server before a booking is marked paid
 - Booking status flow: pending, paid, approved, completed or cancelled
 - Turf image upload
+- Payments page for owners (their turfs) and admin (all)
+- Invoice download as PDF for paid bookings
+- Bookings-per-month chart on every dashboard
+- Booking notifications for owners; real-time push with Socket.IO when run locally (the Vercel deployment shows them on page load)
+- Uploaded images are temporary on the live site
 
 ## Tech stack
 
