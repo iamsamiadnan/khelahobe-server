@@ -1,0 +1,77 @@
+# KhelaHobe API
+
+Express + TypeScript + PostgreSQL backend for the KhelaHobe turf booking app.
+
+## Run with Docker
+
+```bash
+cp .env.example .env   # then set JWT_SECRET
+docker compose up -d --build
+```
+
+The API is at `http://localhost:5000/api`, the database at `localhost:5433`.
+The schema and seed run only when the database volume is empty. `docker compose down -v` resets it (this deletes the data).
+
+## Run without Docker
+
+Needs Node.js 22 or newer and PostgreSQL.
+
+```bash
+createdb -U postgres khelahobe
+psql -U postgres -d khelahobe -v ON_ERROR_STOP=1 -f db/schema.sql
+psql -U postgres -d khelahobe -v ON_ERROR_STOP=1 -f db/seed.sql
+
+cp .env.example .env   # set JWT_SECRET, and point DATABASE_URL at your PostgreSQL
+npm install
+npm run dev
+```
+
+For a local PostgreSQL, `DATABASE_URL` is usually `postgresql://postgres:<password>@localhost:5432/khelahobe`.
+
+To run against the Docker database instead, start only `docker compose up -d db` and keep the `DATABASE_URL` from `.env.example`.
+
+Production build: `npm run build`, then `npm start` with the variables set in the environment.
+
+## Environment variables
+
+| Name | Used by | Meaning |
+|---|---|---|
+| `DATABASE_URL` | API without Docker | PostgreSQL connection string (Compose builds its own) |
+| `JWT_SECRET` | API | Required. Signs login tokens: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `PORT` | API without Docker | Default 5000 |
+| `NODE_ENV` | API | `production` marks the cookie Secure (HTTPS only) |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DB_PORT` | Docker database | Credentials and host port |
+
+## Seed accounts
+
+Password for all: `password123`
+
+- `admin@turf.test`
+- `owner@turf.test`
+- `player@turf.test`
+
+## Where the login token is stored, and why
+
+A JWT, valid for 7 days, in a cookie named `token`:
+
+- `httpOnly`: page JavaScript cannot read it, so an injected script cannot steal it (the risk with `localStorage`).
+- `SameSite=Lax`: browsers do not send it with POST or PATCH requests from other sites (CSRF).
+- `Secure` in production: sent over HTTPS only.
+
+The browser calls `/api/*` on the frontend's own origin, which forwards to this server, so no CORS setup is needed.
+
+The token holds only the user id. Role and blocked status are read from the database on every request, so an admin's change applies immediately. Logout clears the cookie; a copy of the token made earlier stays valid until it expires.
+
+## Endpoints
+
+| Method and path | Who |
+|---|---|
+| POST `/api/auth/register` (role `player` or `owner`), `/login`, `/logout` | public |
+| GET `/api/auth/me` | logged in |
+| GET `/api/users?search=&role=&page=&limit=` | admin |
+| PATCH `/api/users/:id` `{ role?, isBlocked? }` | admin, not on own account |
+| GET `/api/stats` | logged in, figures depend on role |
+| GET `/api/bookings?status=&page=&limit=` | player: own; owner: on own turfs; admin: all |
+| GET `/api/turfs/mine` | owner |
+
+Errors are `{ message, errors? }`; lists are `{ items, total, page, limit }`.
