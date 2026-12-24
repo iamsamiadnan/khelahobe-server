@@ -27,8 +27,8 @@ const updateSchema = z
 
 const profileSchema = z.strictObject({
   name: userFields.name,
-  // A blank field counts as not sent, which only an account without a phone may do
-  phone: z.preprocess((value) => (value === "" ? undefined : value), userFields.phone.optional()),
+  // A blank field clears the number
+  phone: z.preprocess((value) => (typeof value === "string" && !value.trim() ? null : value), userFields.phone.nullable()),
 });
 
 const emailTaken = new HttpError(409, "Email already registered", { email: "Already registered" });
@@ -141,16 +141,9 @@ export const deleteUser: RequestHandler = async (req, res) => {
 
 export const updateMe: RequestHandler = async (req, res) => {
   const { name, phone } = validate(profileSchema, req.body);
-  const { id, phone: currentPhone } = req.user!;
-  if (!phone && currentPhone) {
-    throw new HttpError(400, "Invalid input", { phone: "Enter a valid phone number" });
-  }
+  const { id } = req.user!;
 
-  await db.query("UPDATE users SET name = $2, phone = COALESCE($3, phone) WHERE id = $1", [
-    id,
-    name,
-    phone ?? null,
-  ]);
+  await db.query("UPDATE users SET name = $2, phone = $3 WHERE id = $1", [id, name, phone]);
   res.json(await findUser(id));
 };
 
