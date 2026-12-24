@@ -7,21 +7,24 @@ import { clearAuthCookie, setAuthCookie } from "../middleware/auth";
 import { selectUsers, type User } from "../users";
 import { validate } from "../validate";
 
-const email = z.string().trim().toLowerCase().pipe(z.email());
+const email = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email"));
 
 const registerSchema = z.strictObject({
-  name: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1, "Enter your name").max(100, "Name is too long"),
   email,
   // bcrypt ignores everything after 72 bytes
-  password: z.string().min(8).max(72),
-  phone: z.string().trim().min(6).max(20),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(72, "Password is too long"),
+  phone: z.string().trim().min(6, "Enter a valid phone number").max(20, "Phone number is too long"),
   // Admins cannot sign themselves up
-  role: z.enum(["player", "owner"]),
+  role: z.enum(["player", "owner"], "Choose player or owner"),
 });
 
 const loginSchema = z.strictObject({
   email,
-  password: z.string().min(1).max(72),
+  password: z.string().min(1, "Enter your password").max(72, "Password is too long"),
 });
 
 async function findUser(id: number): Promise<User> {
