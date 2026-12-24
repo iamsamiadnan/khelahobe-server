@@ -3,6 +3,7 @@ import type { RequestHandler } from "express";
 import { z } from "zod";
 import { db } from "../db";
 import { HttpError } from "../errors";
+import { verifyGoogleToken } from "../firebase";
 import { clearAuthCookie, setAuthCookie } from "../middleware/auth";
 import { selectUsers, type User } from "../users";
 import { validate } from "../validate";
@@ -25,6 +26,10 @@ const registerSchema = z.strictObject({
 const loginSchema = z.strictObject({
   email,
   password: z.string().min(1, "Enter your password").max(72, "Password is too long"),
+});
+
+const googleSchema = z.strictObject({
+  credential: z.string().min(1, "Missing Google credential").max(4096, "Credential is too long"),
 });
 
 async function findUser(id: number): Promise<User> {
@@ -69,6 +74,47 @@ export const login: RequestHandler = async (req, res) => {
 
   setAuthCookie(res, user.id);
   res.json(user);
+};
+
+export const googleLogin: RequestHandler = async (req, res) => {
+  const { credential } = validate(googleSchema, req.body);
+  const { googleId, email, name } = await verifyGoogleToken(credential);
+
+  // A linked Google account wins over an email match
+  const { rows } = await db.query<{ id: number; google_id: string | null; is_blocked: boolean }>(
+    `SELECT id, google_id, is_blocked FROM users
+     WHERE google_id = $1 OR email = $2
+     ORDER BY google_id = $1 DESC NULLS LAST
+     LIMIT 1`,
+    [googleId, email],
+  );
+  let account = rows[0];
+
+  if (!account) {
+    const created = await db.query(
+      `INSERT INTO users (name, email, google_id, role_id)
+       SELECT $1, $2, $3, id FROM roles WHERE name = 'player'
+       ON CONFLICT DO NOTHING
+       RETURNING id, google_id, is_blocked`,
+      [name, email, googleId],
+    );
+    account = created.rows[0];
+    if (!account) throw new HttpError(409, "Please try again");
+  }
+
+  if (account.is_blocked) throw new HttpError(403, "Your account is blocked");
+
+  if (account.google_id !== googleId) {
+    // Link only where Google itself runs the mailbox. Elsewhere "verified" may be out of date.
+    // Firebase tokens carry no Workspace domain claim, so Gmail is the only case we can tell
+    if (account.google_id || !email.endsWith("@gmail.com")) {
+      throw new HttpError(409, "This email is already registered. Log in with your password");
+    }
+    await db.query("UPDATE users SET google_id = $2 WHERE id = $1", [account.id, googleId]);
+  }
+
+  setAuthCookie(res, account.id);
+  res.json(await findUser(account.id));
 };
 
 export const logout: RequestHandler = (_req, res) => {

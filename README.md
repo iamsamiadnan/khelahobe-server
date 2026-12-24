@@ -40,9 +40,19 @@ Production build: `npm run build`, then `npm start` with the variables set in th
 |---|---|---|
 | `DATABASE_URL` | API without Docker | PostgreSQL connection string (Compose builds its own) |
 | `JWT_SECRET` | API | Required. Signs login tokens: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `FIREBASE_PROJECT_ID` | API | Optional. Turns on Google login |
 | `PORT` | API without Docker | Default 5000 |
 | `NODE_ENV` | API | `production` marks the cookie Secure (HTTPS only) |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DB_PORT` | Docker database | Credentials and host port |
+
+## Google login (optional)
+
+1. Create a project in the [Firebase console](https://console.firebase.google.com/) and enable Authentication > Sign-in method > Google.
+2. Set `FIREBASE_PROJECT_ID` in `.env` and restart the API.
+
+The client signs in through Firebase and sends the ID token to `POST /api/auth/google`. The server checks its signature and project with `firebase-admin`; no service account key is needed.
+
+A new email becomes a player. An email that is already registered is linked only if it ends in `@gmail.com`; otherwise the user must log in with their password, because Firebase tokens do not say whether Google manages that mailbox.
 
 ## Seed accounts
 
@@ -68,7 +78,7 @@ The token holds only the user id. Role and blocked status are read from the data
 
 | Method and path | Who |
 |---|---|
-| POST `/api/auth/register` (role `player` or `owner`), `/login`, `/logout` | public |
+| POST `/api/auth/register` (role `player` or `owner`), `/login`, `/google` `{ credential }`, `/logout` | public |
 | GET `/api/auth/me` | logged in |
 | GET `/api/users?search=&role=&page=&limit=` | admin |
 | PATCH `/api/users/:id` `{ role?, isBlocked? }` | admin, not on own account |
