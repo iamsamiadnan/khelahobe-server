@@ -1,3 +1,6 @@
+-- Lets the booking overlap constraint compare plain columns inside a GiST index
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
 -- A table rather than a fixed list, so roles can be added without changing the schema
 CREATE TABLE roles (
   id   integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -42,10 +45,19 @@ CREATE TABLE bookings (
   player_id    integer NOT NULL REFERENCES users (id),
   booking_date date NOT NULL,
   start_hour   integer NOT NULL CHECK (start_hour BETWEEN 0 AND 23),
+  -- Exclusive, so 10-12 and 12-13 do not clash. The turf's opening hours are checked by the API
+  end_hour     integer NOT NULL,
   amount       integer NOT NULL CHECK (amount > 0),
   status       text NOT NULL DEFAULT 'pending'
                CHECK (status IN ('pending', 'paid', 'approved', 'completed', 'cancelled')),
-  created_at   timestamptz NOT NULL DEFAULT now()
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT bookings_end_hour_check CHECK (end_hour > start_hour AND end_hour <= 24),
+  -- Blocks double booking even under concurrent requests; cancelling frees the hours
+  CONSTRAINT bookings_no_overlap EXCLUDE USING gist (
+    turf_id WITH =,
+    booking_date WITH =,
+    int4range(start_hour, end_hour) WITH &&
+  ) WHERE (status <> 'cancelled')
 );
 
 CREATE TABLE payments (
@@ -60,11 +72,6 @@ CREATE TABLE payments (
   created_at timestamptz NOT NULL DEFAULT now(),
   paid_at    timestamptz
 );
-
--- Blocks double booking even under concurrent requests; cancelling frees the slot
-CREATE UNIQUE INDEX bookings_active_slot_key
-  ON bookings (turf_id, booking_date, start_hour)
-  WHERE status <> 'cancelled';
 
 CREATE INDEX users_role_id_idx ON users (role_id);
 CREATE INDEX turfs_owner_id_idx ON turfs (owner_id);
