@@ -41,8 +41,8 @@ Booking a sports turf usually means phoning around to ask who is free. Players c
 
 | | |
 |---|---|
-| Live site | not deployed yet |
-| Live API | not deployed yet |
+| Live site | https://khelahobe-client.vercel.app |
+| Live API | https://khelahobe-server.vercel.app/api |
 | Frontend code | https://github.com/iamsamiadnan/khelahobe-client |
 | Backend code | https://github.com/iamsamiadnan/khelahobe-server |
 
