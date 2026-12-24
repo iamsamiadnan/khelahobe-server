@@ -3,6 +3,7 @@ import type { RequestHandler } from "express";
 import { z } from "zod";
 import { db } from "../db";
 import { HttpError } from "../errors";
+import { clearAuthCookie } from "../middleware/auth";
 import { selectUsers, type User } from "../users";
 import { idSchema, likePattern, pageFields, userFields, validate } from "../validate";
 
@@ -23,6 +24,12 @@ const updateSchema = z
     isBlocked: z.boolean().optional(),
   })
   .refine((body) => Object.keys(body).length > 0, { message: "Nothing to update" });
+
+const profileSchema = z.strictObject({
+  name: userFields.name,
+  // A blank field counts as not sent, which only an account without a phone may do
+  phone: z.preprocess((value) => (value === "" ? undefined : value), userFields.phone.optional()),
+});
 
 const emailTaken = new HttpError(409, "Email already registered", { email: "Already registered" });
 
@@ -129,5 +136,60 @@ export const deleteUser: RequestHandler = async (req, res) => {
     throw error;
   }
 
+  res.status(204).end();
+};
+
+export const updateMe: RequestHandler = async (req, res) => {
+  const { name, phone } = validate(profileSchema, req.body);
+  const { id, phone: currentPhone } = req.user!;
+  if (!phone && currentPhone) {
+    throw new HttpError(400, "Invalid input", { phone: "Enter a valid phone number" });
+  }
+
+  await db.query("UPDATE users SET name = $2, phone = COALESCE($3, phone) WHERE id = $1", [
+    id,
+    name,
+    phone ?? null,
+  ]);
+  res.json(await findUser(id));
+};
+
+export const deleteMe: RequestHandler = async (req, res) => {
+  const { id, role } = req.user!;
+  if (role === "admin") throw new HttpError(403, "Admins cannot delete their own account");
+
+  const hasBookings = new HttpError(409, "You have bookings, so your account cannot be deleted");
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    // Locks hold off new turfs, bookings and payments until the checks and deletes are done
+    await client.query("SELECT 1 FROM users WHERE id = $1 FOR UPDATE", [id]);
+    await client.query("SELECT 1 FROM bookings WHERE player_id = $1 FOR UPDATE", [id]);
+
+    const turfs = await client.query("SELECT 1 FROM turfs WHERE owner_id = $1 LIMIT 1", [id]);
+    if (turfs.rowCount) throw new HttpError(409, "Delete your turfs first");
+
+    const kept = await client.query(
+      `SELECT 1 FROM bookings
+       WHERE player_id = $1
+         AND (status <> 'cancelled' OR EXISTS (
+           SELECT 1 FROM payments WHERE booking_id = bookings.id AND payments.status = 'paid'
+         ))
+       LIMIT 1`,
+      [id],
+    );
+    if (kept.rowCount) throw hasBookings;
+
+    await client.query("DELETE FROM bookings WHERE player_id = $1", [id]);
+    await client.query("DELETE FROM users WHERE id = $1", [id]);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  clearAuthCookie(res);
   res.status(204).end();
 };
