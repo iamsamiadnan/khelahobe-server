@@ -3,6 +3,7 @@ import express from "express";
 import { config } from "./config";
 import { uploadDir } from "./images";
 import { errorHandler, notFound } from "./middleware/errors";
+import { attachRealtime } from "./realtime";
 import { routes } from "./routes";
 
 const app = express();
@@ -20,4 +21,7 @@ app.use(
 app.use(notFound);
 app.use(errorHandler);
 
-app.listen(config.port, () => console.log(`API listening on port ${config.port}`));
+const server = app.listen(config.port, () => console.log(`API listening on port ${config.port}`));
+
+// Vercel functions cannot hold a socket open
+if (!process.env.VERCEL) attachRealtime(server);

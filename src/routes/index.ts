@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { authRoutes } from "./auth";
 import { bookingRoutes } from "./bookings";
+import { notificationRoutes } from "./notifications";
 import { paymentRoutes } from "./payments";
 import { statsRoutes } from "./stats";
 import { turfRoutes } from "./turfs";
@@ -14,3 +15,4 @@ routes.use("/stats", statsRoutes);
 routes.use("/bookings", bookingRoutes);
 routes.use("/turfs", turfRoutes);
 routes.use("/payments", paymentRoutes);
+routes.use("/notifications", notificationRoutes);

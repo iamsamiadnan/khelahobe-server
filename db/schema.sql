@@ -73,6 +73,14 @@ CREATE TABLE payments (
   paid_at    timestamptz
 );
 
+CREATE TABLE notifications (
+  id         integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id    integer NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  message    text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX notifications_user_id_idx ON notifications (user_id);
 CREATE INDEX users_role_id_idx ON users (role_id);
 CREATE INDEX turfs_owner_id_idx ON turfs (owner_id);
 CREATE INDEX turfs_city_sport_idx ON turfs (city, sport);

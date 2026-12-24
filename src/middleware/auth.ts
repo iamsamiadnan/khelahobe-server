@@ -30,7 +30,7 @@ export function clearAuthCookie(res: Response) {
   res.clearCookie("token", cookieOptions);
 }
 
-function readUserId(token: string | undefined): number {
+export function readUserId(token: string | undefined): number {
   try {
     const payload = jwt.verify(token ?? "", config.jwtSecret, { algorithms: ["HS256"] });
     return Number(payload.sub);

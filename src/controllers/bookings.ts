@@ -2,6 +2,7 @@ import type { RequestHandler } from "express";
 import { z } from "zod";
 import { db } from "../db";
 import { HttpError } from "../errors";
+import { notify } from "../notifications";
 import { idSchema, pageFields, validate } from "../validate";
 
 const listSchema = z.strictObject({
@@ -102,8 +103,15 @@ export const createBooking: RequestHandler = async (req, res) => {
     throw new HttpError(400, "Invalid input", { endHour: "End time must be after start time" });
   }
 
-  const { rows } = await db.query<{ price: number; open: number; close: number }>(
-    `SELECT price_per_hour AS price, open_hour AS open, close_hour AS close
+  const { rows } = await db.query<{
+    name: string;
+    ownerId: number;
+    price: number;
+    open: number;
+    close: number;
+  }>(
+    `SELECT name, owner_id AS "ownerId", price_per_hour AS price, open_hour AS open,
+            close_hour AS close
      FROM turfs WHERE id = $1`,
     [turfId],
   );
@@ -134,6 +142,12 @@ export const createBooking: RequestHandler = async (req, res) => {
     }
     throw error;
   }
+
+  const time = (value: number) => `${String(value).padStart(2, "0")}:00`;
+  await notify(
+    turf.ownerId,
+    `${req.user!.name} booked ${turf.name} on ${date}, ${time(startHour)} – ${time(endHour)}`,
+  );
 
   res.status(201).json(await findBooking(id));
 };
