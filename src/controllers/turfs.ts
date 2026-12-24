@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "../db";
 import { HttpError } from "../errors";
 import { deleteImage, saveImage } from "../images";
-import { idSchema, validate } from "../validate";
+import { idSchema, likePattern, pageFields, validate } from "../validate";
 
 function text(missing: string, max: number, tooLong: string) {
   return z.string(missing).trim().min(1, missing).max(max, tooLong);
@@ -40,6 +40,37 @@ const createSchema = z.strictObject({ ...turfFields, ...ignored });
 const updateSchema = z
   .strictObject({ ...turfFields, ...ignored, removeImage: z.enum(["true", "false"]) })
   .partial();
+
+// A filter left empty in the search form means "any"
+function filter<T extends z.ZodType>(schema: T) {
+  return z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
+}
+
+const price = z.coerce
+  .number("Enter a price")
+  .int("Enter a price")
+  .min(0, "Enter a price")
+  .max(1000000, "Price is too high");
+
+const listSchema = z.strictObject({
+  search: filter(z.string().trim().max(100, "Search is too long")),
+  city: filter(z.string().trim().max(100, "City is too long")),
+  sport: filter(turfFields.sport),
+  minPrice: filter(price),
+  maxPrice: filter(price),
+  sort: filter(z.enum(["newest", "price_asc", "price_desc", "name"], "Unknown sort order")),
+  ...pageFields,
+});
+
+// Only these fixed strings reach ORDER BY
+const orderBy = {
+  newest: "turfs.created_at DESC, turfs.id DESC",
+  price_asc: "turfs.price_per_hour, turfs.id",
+  price_desc: "turfs.price_per_hour DESC, turfs.id",
+  name: "turfs.name, turfs.id",
+};
+
+const slotsSchema = z.strictObject({ date: z.iso.date("Choose a date") });
 
 const selectTurfs = `
   SELECT turfs.id, turfs.owner_id AS "ownerId", users.name AS "ownerName", turfs.name,
@@ -95,6 +126,61 @@ function columns(turf: Turf) {
     turf.imageUrl,
   ];
 }
+
+export const listTurfs: RequestHandler = async (req, res) => {
+  const { search, city, sport, minPrice, maxPrice, sort, page, limit } = validate(
+    listSchema,
+    req.query,
+  );
+
+  const where = `
+    WHERE (turfs.name ILIKE $1 OR turfs.city ILIKE $1 OR turfs.address ILIKE $1)
+      AND ($2::text IS NULL OR lower(turfs.city) = lower($2))
+      AND ($3::text IS NULL OR turfs.sport = $3)
+      AND ($4::int IS NULL OR turfs.price_per_hour >= $4)
+      AND ($5::int IS NULL OR turfs.price_per_hour <= $5)
+  `;
+  const params = [
+    likePattern(search ?? ""),
+    city ?? null,
+    sport ?? null,
+    minPrice ?? null,
+    maxPrice ?? null,
+  ];
+
+  const [items, count] = await Promise.all([
+    db.query(
+      `${selectTurfs} ${where} ORDER BY ${orderBy[sort ?? "newest"]} LIMIT $6 OFFSET $7`,
+      [...params, limit, (page - 1) * limit],
+    ),
+    db.query<{ total: number }>(`SELECT count(*)::int AS total FROM turfs ${where}`, params),
+  ]);
+
+  res.json({ items: items.rows, total: count.rows[0].total, page, limit });
+};
+
+export const listSlots: RequestHandler = async (req, res) => {
+  const { id } = validate(idSchema, req.params);
+  const { date } = validate(slotsSchema, req.query);
+
+  const { rows } = await db.query(
+    `SELECT hour AS "startHour",
+            $2::date + make_interval(hours => hour) > now() AT TIME ZONE 'Asia/Dhaka'
+            AND NOT EXISTS (
+              SELECT 1 FROM bookings
+              WHERE bookings.turf_id = turfs.id AND bookings.booking_date = $2::date
+                AND bookings.status <> 'cancelled'
+                AND bookings.start_hour <= hour AND bookings.end_hour > hour
+            ) AS available
+     FROM turfs, generate_series(turfs.open_hour, turfs.close_hour - 1) AS hour
+     WHERE turfs.id = $1
+     ORDER BY hour`,
+    [id, date],
+  );
+  // Every turf opens for at least one hour, so no rows means no turf
+  if (!rows.length) throw notFound();
+  res.json(rows);
+};
 
 export const listMyTurfs: RequestHandler = async (req, res) => {
   const { rows } = await db.query(

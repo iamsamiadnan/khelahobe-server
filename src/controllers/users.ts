@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "../db";
 import { HttpError } from "../errors";
 import { selectUsers, type User } from "../users";
-import { idSchema, pageFields, userFields, validate } from "../validate";
+import { idSchema, likePattern, pageFields, userFields, validate } from "../validate";
 
 const listSchema = z.strictObject({
   search: z.string().trim().max(100).default(""),
@@ -40,8 +40,7 @@ async function findUser(id: number): Promise<User> {
 export const listUsers: RequestHandler = async (req, res) => {
   const { search, role, page, limit } = validate(listSchema, req.query);
 
-  // Escaped so that % and _ are searched for literally
-  const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+  const pattern = likePattern(search);
   const where = `
     WHERE (users.name ILIKE $1 OR users.email ILIKE $1)
       AND ($2 = '' OR roles.name = $2)

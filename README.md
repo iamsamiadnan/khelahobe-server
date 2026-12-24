@@ -97,6 +97,10 @@ The token holds only the user id. Role and blocked status are read from the data
 | GET `/api/bookings?status=&page=&limit=` | player: own; owner: on own turfs; admin: all |
 | GET `/api/turfs/mine` | owner |
 | GET `/api/turfs/:id` | public |
+| GET `/api/turfs?search=&city=&sport=&minPrice=&maxPrice=&sort=&page=&limit=` | public |
+| GET `/api/turfs/:id/slots?date=YYYY-MM-DD` | public |
+| POST `/api/bookings` `{ turfId, date, startHour, endHour }` | player |
+| PATCH `/api/bookings/:id/status` `{ status: "cancelled" }` | player, own pending booking |
 | POST `/api/turfs` (multipart) | owner |
 | PATCH `/api/turfs/:id` (multipart) | owner, own turfs |
 | DELETE `/api/turfs/:id` (409 if it has bookings) | owner, own turfs |
