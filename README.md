@@ -54,6 +54,20 @@ Booking a sports turf usually means phoning around to ask who is free. Players c
 
 Demo owner and player: `owner@turf.test`, `player@turf.test`, with the same password.
 
+## Test payment cards (SSLCommerz sandbox)
+
+Sandbox only; no real money moves. Start a payment with **Pay** on a pending booking.
+
+| Field | Value |
+|---|---|
+| VISA | `4111 1111 1111 1111` |
+| Mastercard | `5111 1111 1111 1111` |
+| Expiry | `12/26` |
+| CVV | `111` |
+| OTP | `111111` or `123456` |
+
+Source: https://developer.sslcommerz.com/docs
+
 ## Run with Docker
 
 ```bash
