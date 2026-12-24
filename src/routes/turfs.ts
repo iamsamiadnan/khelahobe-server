@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { createTurf, deleteTurf, listMyTurfs, updateTurf } from "../controllers/turfs";
+import { createTurf, deleteTurf, getTurf, listMyTurfs, updateTurf } from "../controllers/turfs";
 import { readImage } from "../images";
 import { requireRole, verifyToken } from "../middleware/auth";
 
@@ -9,6 +9,8 @@ export const turfRoutes = Router();
 const ownerOnly = [verifyToken, requireRole("owner")];
 
 turfRoutes.get("/mine", ownerOnly, listMyTurfs);
+// After /mine, which "/:id" would otherwise capture
+turfRoutes.get("/:id", getTurf);
 turfRoutes.post("/", ownerOnly, readImage, createTurf);
 turfRoutes.patch("/:id", ownerOnly, readImage, updateTurf);
 turfRoutes.delete("/:id", ownerOnly, deleteTurf);

@@ -104,6 +104,14 @@ export const listMyTurfs: RequestHandler = async (req, res) => {
   res.json(rows);
 };
 
+// Public, so unlike findTurf it does not filter by owner
+export const getTurf: RequestHandler = async (req, res) => {
+  const { id } = validate(idSchema, req.params);
+  const { rows } = await db.query<Turf>(`${selectTurfs} WHERE turfs.id = $1`, [id]);
+  if (!rows[0]) throw notFound();
+  res.json(rows[0]);
+};
+
 export const createTurf: RequestHandler = async (req, res) => {
   const input = validate(createSchema, req.body);
   checkHours(input);

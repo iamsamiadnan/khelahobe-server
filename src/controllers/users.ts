@@ -63,6 +63,13 @@ export const listUsers: RequestHandler = async (req, res) => {
   res.json({ items: items.rows, total: count.rows[0].total, page, limit });
 };
 
+export const getUser: RequestHandler = async (req, res) => {
+  const { id } = validate(idSchema, req.params);
+  const user = await findUser(id);
+  if (!user) throw new HttpError(404, "User not found");
+  res.json(user);
+};
+
 export const createUser: RequestHandler = async (req, res) => {
   const { name, email, phone, role, password } = validate(createSchema, req.body);
   const roleId = await findRoleId(role);
