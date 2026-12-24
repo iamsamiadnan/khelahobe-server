@@ -1,13 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import type { RequestHandler } from "express";
 import multer from "multer";
 import { HttpError } from "./errors";
 
-// Relative to this file, so it is server/uploads both from src/ and from dist/
-export const uploadDir = path.join(__dirname, "..", "uploads");
+// Vercel's filesystem is read-only apart from the temp folder.
+// Elsewhere it is server/uploads, found from both src/ and dist/
+export const uploadDir = process.env.VERCEL
+  ? path.join(tmpdir(), "uploads")
+  : path.join(__dirname, "..", "uploads");
 mkdirSync(uploadDir, { recursive: true });
 
 function imageError(message: string) {

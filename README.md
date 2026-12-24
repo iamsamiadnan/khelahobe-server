@@ -124,6 +124,8 @@ The type is read from the file's content and the file gets a random name. It is 
 
 Files live on the server's disk, so a host that clears its disk on restart needs a persistent disk or an image service.
 
+On Vercel they go to the temp folder, so uploaded images are temporary: they can disappear at any time.
+
 ## Where the login token is stored, and why
 
 A JWT, valid for 7 days, in a cookie named `token`:
