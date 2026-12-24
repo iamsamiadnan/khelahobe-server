@@ -10,6 +10,9 @@ import { validate } from "../validate";
 
 const email = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email"));
 
+// Admins cannot sign themselves up
+const signUpRole = z.enum(["player", "owner"], "Choose player or owner");
+
 const registerSchema = z.strictObject({
   name: z.string().trim().min(1, "Enter your name").max(100, "Name is too long"),
   email,
@@ -19,8 +22,7 @@ const registerSchema = z.strictObject({
     .min(8, "Password must be at least 8 characters")
     .max(72, "Password is too long"),
   phone: z.string().trim().min(6, "Enter a valid phone number").max(20, "Phone number is too long"),
-  // Admins cannot sign themselves up
-  role: z.enum(["player", "owner"], "Choose player or owner"),
+  role: signUpRole,
 });
 
 const loginSchema = z.strictObject({
@@ -30,6 +32,8 @@ const loginSchema = z.strictObject({
 
 const googleSchema = z.strictObject({
   credential: z.string().min(1, "Missing Google credential").max(4096, "Credential is too long"),
+  // Only for a first-time sign-up; an existing account keeps its role
+  role: signUpRole.default("player"),
 });
 
 async function findUser(id: number): Promise<User> {
@@ -77,7 +81,7 @@ export const login: RequestHandler = async (req, res) => {
 };
 
 export const googleLogin: RequestHandler = async (req, res) => {
-  const { credential } = validate(googleSchema, req.body);
+  const { credential, role } = validate(googleSchema, req.body);
   const { googleId, email, name } = await verifyGoogleToken(credential);
 
   // A linked Google account wins over an email match
@@ -93,10 +97,10 @@ export const googleLogin: RequestHandler = async (req, res) => {
   if (!account) {
     const created = await db.query(
       `INSERT INTO users (name, email, google_id, role_id)
-       SELECT $1, $2, $3, id FROM roles WHERE name = 'player'
+       SELECT $1, $2, $3, id FROM roles WHERE name = $4
        ON CONFLICT DO NOTHING
        RETURNING id, google_id, is_blocked`,
-      [name, email, googleId],
+      [name, email, googleId, role],
     );
     account = created.rows[0];
     if (!account) throw new HttpError(409, "Please try again");

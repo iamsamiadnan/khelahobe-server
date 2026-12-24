@@ -52,7 +52,7 @@ Production build: `npm run build`, then `npm start` with the variables set in th
 
 The client signs in through Firebase and sends the ID token to `POST /api/auth/google`. The server checks its signature and project with `firebase-admin`; no service account key is needed.
 
-A new email becomes a player. An email that is already registered is linked only if it ends in `@gmail.com`; otherwise the user must log in with their password, because Firebase tokens do not say whether Google manages that mailbox.
+A new email becomes a player, or an owner if the request sends `"role": "owner"`; `admin` is rejected. Existing accounts keep their role. An email that is already registered is linked only if it ends in `@gmail.com`; otherwise the user must log in with their password, because Firebase tokens do not say whether Google manages that mailbox.
 
 ## Seed accounts
 
@@ -78,7 +78,7 @@ The token holds only the user id. Role and blocked status are read from the data
 
 | Method and path | Who |
 |---|---|
-| POST `/api/auth/register` (role `player` or `owner`), `/login`, `/google` `{ credential }`, `/logout` | public |
+| POST `/api/auth/register` (role `player` or `owner`), `/login`, `/google` `{ credential, role? }`, `/logout` | public |
 | GET `/api/auth/me` | logged in |
 | GET `/api/users?search=&role=&page=&limit=` | admin |
 | PATCH `/api/users/:id` `{ role?, isBlocked? }` | admin, not on own account |
