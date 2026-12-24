@@ -24,6 +24,8 @@ export const userFields = {
   phone: z.string().trim().min(6, "Enter a valid phone number").max(20, "Phone number is too long"),
 };
 
+export const idSchema = z.object({ id: z.coerce.number().int().positive().max(2147483647) });
+
 export const pageFields = {
   page: z.coerce.number().int().min(1).max(100000).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(10),

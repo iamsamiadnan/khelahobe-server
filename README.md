@@ -54,6 +54,14 @@ The client signs in through Firebase and sends the ID token to `POST /api/auth/g
 
 A new email becomes a player, or an owner if the request sends `"role": "owner"`; `admin` is rejected. Existing accounts keep their role. An email that is already registered is linked only if it ends in `@gmail.com`; otherwise the user must log in with their password, because Firebase tokens do not say whether Google manages that mailbox.
 
+## Turf images
+
+`POST` and `PATCH` on turfs take `multipart/form-data`: the text fields, plus an optional `image` file (JPG, PNG or WebP, up to 2 MB). `removeImage=true` on `PATCH` removes the current image.
+
+The type is read from the file's content and the file gets a random name. It is saved in `uploads/` (the `uploads` volume in Docker), the database stores `/uploads/<file>`, and the API serves it at that path.
+
+Files live on the server's disk, so a host that clears its disk on restart needs a persistent disk or an image service.
+
 ## Seed accounts
 
 Password for all: `password123`
@@ -87,5 +95,8 @@ The token holds only the user id. Role and blocked status are read from the data
 | GET `/api/stats` | logged in, figures depend on role |
 | GET `/api/bookings?status=&page=&limit=` | player: own; owner: on own turfs; admin: all |
 | GET `/api/turfs/mine` | owner |
+| POST `/api/turfs` (multipart) | owner |
+| PATCH `/api/turfs/:id` (multipart) | owner, own turfs |
+| DELETE `/api/turfs/:id` (409 if it has bookings) | owner, own turfs |
 
 Errors are `{ message, errors? }`; lists are `{ items, total, page, limit }`.

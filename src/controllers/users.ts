@@ -4,15 +4,13 @@ import { z } from "zod";
 import { db } from "../db";
 import { HttpError } from "../errors";
 import { selectUsers, type User } from "../users";
-import { pageFields, userFields, validate } from "../validate";
+import { idSchema, pageFields, userFields, validate } from "../validate";
 
 const listSchema = z.strictObject({
   search: z.string().trim().max(100).default(""),
   role: z.string().default(""),
   ...pageFields,
 });
-
-const idSchema = z.object({ id: z.coerce.number().int().positive().max(2147483647) });
 
 const createSchema = z.strictObject({ ...userFields, role: z.string("Choose a role") });
 

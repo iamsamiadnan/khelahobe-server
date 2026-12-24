@@ -1,6 +1,7 @@
 import cookieParser from "cookie-parser";
 import express from "express";
 import { config } from "./config";
+import { uploadDir } from "./images";
 import { errorHandler, notFound } from "./middleware/errors";
 import { routes } from "./routes";
 
@@ -9,6 +10,13 @@ const app = express();
 app.use(express.json({ limit: "10kb" }));
 app.use(cookieParser());
 app.use("/api", routes);
+app.use(
+  "/uploads",
+  express.static(uploadDir, {
+    // Stops a browser from reading an upload as anything but its declared image type
+    setHeaders: (res) => res.setHeader("X-Content-Type-Options", "nosniff"),
+  }),
+);
 app.use(notFound);
 app.use(errorHandler);
 
