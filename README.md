@@ -30,6 +30,8 @@ For a local PostgreSQL, `DATABASE_URL` is usually `postgresql://postgres:<passwo
 
 To run against the Docker database instead, start only `docker compose up -d db` and keep the `DATABASE_URL` from `.env.example`.
 
+If `npm run dev` reports `password authentication failed` against the Docker database, another PostgreSQL is probably already listening on port 5433. Set `DB_PORT` to a free port in `.env`, use the same port in `DATABASE_URL`, and run `docker compose up -d db` again.
+
 Production build: `npm run build`, then `npm start` with the variables set in the environment.
 
 ## Environment variables
