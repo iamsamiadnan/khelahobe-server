@@ -75,7 +75,9 @@ export const listBookings: RequestHandler = async (req, res) => {
   const { status, page, limit } = validate(listSchema, req.query);
   const { id, role } = req.user!;
 
-  const where = `WHERE ${visibleTo[role]} AND ($2::text IS NULL OR bookings.status = $2)`;
+  // Users see a paid booking as pending until the owner approves it, so that filter includes both
+  const where = `WHERE ${visibleTo[role]} AND ($2::text IS NULL OR bookings.status = $2
+    OR ($2 = 'pending' AND bookings.status = 'paid'))`;
   const params = [id, status ?? null];
 
   const [items, count] = await Promise.all([
