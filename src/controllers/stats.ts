@@ -56,7 +56,7 @@ export const getStats: RequestHandler = async (req, res) => {
   const query = queries[role];
   const params = role === "admin" ? [] : [id];
 
-  const [cards, byStatus] = await Promise.all([
+  const [cards, byStatus, byMonth] = await Promise.all([
     db.query<Record<string, number>>(query.cards, params),
     db.query(
       `SELECT bookings.status, count(*)::int AS count
@@ -65,10 +65,26 @@ export const getStats: RequestHandler = async (req, res) => {
        GROUP BY bookings.status`,
       params,
     ),
+    // Four months back to next month, as bookings can be made 30 days ahead
+    db.query(
+      `SELECT to_char(series.start, 'Mon') AS month, count(mine.booking_date)::int AS count
+       FROM generate_series(
+         date_trunc('month', now() AT TIME ZONE 'Asia/Dhaka') - interval '4 months',
+         date_trunc('month', now() AT TIME ZONE 'Asia/Dhaka') + interval '1 month',
+         interval '1 month') AS series(start)
+       LEFT JOIN (
+         SELECT bookings.booking_date
+         FROM bookings JOIN turfs ON turfs.id = bookings.turf_id
+         ${query.byStatus || "WHERE true"} AND bookings.status <> 'cancelled'
+       ) AS mine ON date_trunc('month', mine.booking_date) = series.start
+       GROUP BY series.start ORDER BY series.start`,
+      params,
+    ),
   ]);
 
   res.json({
     cards: Object.entries(cards.rows[0]).map(([label, value]): Card => ({ label, value })),
     bookingsByStatus: byStatus.rows,
+    bookingsByMonth: byMonth.rows,
   });
 };

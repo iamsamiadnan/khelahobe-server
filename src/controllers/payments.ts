@@ -12,6 +12,10 @@ const listSchema = z.strictObject(pageFields);
 export const listPayments: RequestHandler = async (req, res) => {
   const { page, limit } = validate(listSchema, req.query);
 
+  // An owner sees payments for their own turfs only, the admin sees all
+  const { id, role } = req.user!;
+  const ownerId = role === "owner" ? id : null;
+
   const [items, count] = await Promise.all([
     db.query(
       `SELECT payments.id, payments.tran_id AS "tranId", turfs.name AS "turfName",
@@ -21,11 +25,19 @@ export const listPayments: RequestHandler = async (req, res) => {
        JOIN bookings ON bookings.id = payments.booking_id
        JOIN turfs ON turfs.id = bookings.turf_id
        JOIN users AS player ON player.id = bookings.player_id
+       WHERE $3::int IS NULL OR turfs.owner_id = $3
        ORDER BY payments.id DESC
        LIMIT $1 OFFSET $2`,
-      [limit, (page - 1) * limit],
+      [limit, (page - 1) * limit, ownerId],
     ),
-    db.query<{ total: number }>("SELECT count(*)::int AS total FROM payments"),
+    db.query<{ total: number }>(
+      `SELECT count(*)::int AS total
+       FROM payments
+       JOIN bookings ON bookings.id = payments.booking_id
+       JOIN turfs ON turfs.id = bookings.turf_id
+       WHERE $1::int IS NULL OR turfs.owner_id = $1`,
+      [ownerId],
+    ),
   ]);
 
   res.json({ items: items.rows, total: count.rows[0].total, page, limit });

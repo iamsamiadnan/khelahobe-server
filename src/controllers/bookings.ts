@@ -40,6 +40,9 @@ const selectBookings = `
          bookings.amount, bookings.status,
          (SELECT payments.status FROM payments WHERE payments.booking_id = bookings.id
            ORDER BY payments.status = 'paid' DESC, payments.id DESC LIMIT 1) AS "paymentStatus",
+         (SELECT payments.tran_id FROM payments
+           WHERE payments.booking_id = bookings.id AND payments.status = 'paid'
+           LIMIT 1) AS "transactionId",
          bookings.created_at AS "createdAt", ${slotHasEnded} AS "hasEnded"
   FROM bookings
   JOIN turfs ON turfs.id = bookings.turf_id
