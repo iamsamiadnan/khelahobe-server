@@ -1,10 +1,17 @@
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- Every account uses the password "password123"; bf hashes are readable by bcryptjs
-INSERT INTO users (name, email, password_hash, phone, role) VALUES
-  ('Admin',  'admin@turf.test',  crypt('password123', gen_salt('bf', 10)), '01700000001', 'admin'),
-  ('Owner',  'owner@turf.test',  crypt('password123', gen_salt('bf', 10)), '01700000002', 'owner'),
-  ('Player', 'player@turf.test', crypt('password123', gen_salt('bf', 10)), '01700000003', 'player');
+INSERT INTO roles (name) VALUES ('player'), ('owner'), ('admin')
+ON CONFLICT (name) DO NOTHING;
+
+INSERT INTO users (name, email, password_hash, phone, role_id)
+SELECT account.name, account.email, crypt('password123', gen_salt('bf', 10)), account.phone, roles.id
+FROM (VALUES
+  ('Admin',  'admin@turf.test',  '01700000001', 'admin'),
+  ('Owner',  'owner@turf.test',  '01700000002', 'owner'),
+  ('Player', 'player@turf.test', '01700000003', 'player')
+) AS account (name, email, phone, role)
+JOIN roles ON roles.name = account.role;
 
 INSERT INTO turfs (owner_id, name, city, address, sport, description, price_per_hour, open_hour, close_hour)
 SELECT users.id, turf.*

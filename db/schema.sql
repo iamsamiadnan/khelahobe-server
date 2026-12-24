@@ -1,3 +1,9 @@
+-- A table rather than a fixed list, so roles can be added without changing the schema
+CREATE TABLE roles (
+  id   integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name text NOT NULL UNIQUE CHECK (name <> '' AND name = lower(name))
+);
+
 CREATE TABLE users (
   id            integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name          text NOT NULL CHECK (name <> ''),
@@ -6,7 +12,7 @@ CREATE TABLE users (
   password_hash text,
   google_id     text UNIQUE,
   phone         text,
-  role          text NOT NULL DEFAULT 'player' CHECK (role IN ('player', 'owner', 'admin')),
+  role_id       integer NOT NULL REFERENCES roles (id),
   is_blocked    boolean NOT NULL DEFAULT false,
   created_at    timestamptz NOT NULL DEFAULT now(),
   CHECK (password_hash IS NOT NULL OR google_id IS NOT NULL)
@@ -60,6 +66,7 @@ CREATE UNIQUE INDEX bookings_active_slot_key
   ON bookings (turf_id, booking_date, start_hour)
   WHERE status <> 'cancelled';
 
+CREATE INDEX users_role_id_idx ON users (role_id);
 CREATE INDEX turfs_owner_id_idx ON turfs (owner_id);
 CREATE INDEX turfs_city_sport_idx ON turfs (city, sport);
 CREATE INDEX turfs_price_per_hour_idx ON turfs (price_per_hour);
